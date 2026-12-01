@@ -39,7 +39,7 @@ final as (
         ot.total_freight,
         pt.total_payment,
         pt.payment_methods,
-        datediff('day', o."purchased_at", o."delivered_customer_at") as delivery_days
+        {{ dbt.datediff('o."purchased_at"', 'o."delivered_customer_at"', 'day') }} as delivery_days
     from orders o
     left join order_totals ot on o."order_id" = ot."order_id"
     left join payment_totals pt on o."order_id" = pt."order_id"

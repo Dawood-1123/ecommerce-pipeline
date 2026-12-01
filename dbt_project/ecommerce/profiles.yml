@@ -1,0 +1,14 @@
+# Postgres warehouse from airflow/docker-compose.yaml.
+# Host defaults to localhost:5433; inside Airflow, WAREHOUSE_HOST/PORT point at the service.
+ecommerce:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('WAREHOUSE_HOST', 'localhost') }}"
+      port: "{{ env_var('WAREHOUSE_PORT', '5433') | as_number }}"
+      user: ecommerce
+      password: ecommerce
+      dbname: ecommerce
+      schema: analytics
+      threads: 4

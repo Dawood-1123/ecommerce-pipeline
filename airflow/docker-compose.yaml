@@ -76,6 +76,9 @@ x-airflow-common:
     _PIP_ADDITIONAL_REQUIREMENTS: ${_PIP_ADDITIONAL_REQUIREMENTS:-}
     # The following line can be used to set a custom config file, stored in the local config folder
     AIRFLOW_CONFIG: '/opt/airflow/config/airflow.cfg'
+    # Analytics warehouse (service below); the load script and dbt read these
+    WAREHOUSE_HOST: warehouse
+    WAREHOUSE_PORT: 5432
   volumes:
     - ${AIRFLOW_PROJ_DIR:-.}/dags:/opt/airflow/dags
     - ${AIRFLOW_PROJ_DIR:-.}/logs:/opt/airflow/logs
@@ -93,6 +96,23 @@ x-airflow-common:
       condition: service_healthy
 
 services:
+  warehouse:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ecommerce
+      POSTGRES_PASSWORD: ecommerce
+      POSTGRES_DB: ecommerce
+    ports:
+      - "5433:5432"  # host port 5433 for Power BI / local tools
+    volumes:
+      - warehouse-db-volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ecommerce"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+    restart: always
+
   postgres:
     image: postgres:16
     environment:
@@ -338,3 +358,4 @@ services:
 
 volumes:
   postgres-db-volume:
+  warehouse-db-volume:

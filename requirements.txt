@@ -1,6 +1,6 @@
 boto3
 pandas
 python-dotenv
-snowflake-connector-python[pandas]
-dbt-core
-dbt-snowflake
+sqlalchemy
+psycopg2-binary
+dbt-postgres

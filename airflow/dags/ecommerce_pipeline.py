@@ -43,8 +43,8 @@ with DAG(
     )
 
     load_task = BashOperator(
-        task_id='load_to_snowflake',
-        bash_command='python /opt/airflow/scripts/load_to_snowflake.py'
+        task_id='load_to_postgres',
+        bash_command='python /opt/airflow/scripts/load_to_postgres.py'
     )
 
     # target/log paths kept in /tmp so the container doesn't overwrite local dbt artifacts

@@ -9,8 +9,8 @@ seller_stats as (
         "seller_id",
         count(distinct "order_id")      as total_orders,
         count(*)                        as total_items_sold,
-        round(sum("price"), 2)          as total_revenue,
-        round(avg("price"), 2)          as avg_item_price
+        round(sum("price")::numeric, 2)          as total_revenue,
+        round(avg("price")::numeric, 2)          as avg_item_price
     from order_items
     group by "seller_id"
 ),

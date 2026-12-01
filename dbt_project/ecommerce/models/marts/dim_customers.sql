@@ -8,8 +8,8 @@ customer_orders as (
     select
         "customer_id",
         count(distinct "order_id")          as total_orders,
-        round(sum(total_payment), 2)        as total_spent,
-        round(avg(total_payment), 2)        as avg_order_value,
+        round(sum(total_payment)::numeric, 2)        as total_spent,
+        round(avg(total_payment)::numeric, 2)        as avg_order_value,
         min("purchased_at")                 as first_order_at,
         max("purchased_at")                 as last_order_at
     from orders
