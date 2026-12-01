@@ -24,6 +24,8 @@ table Products
 				    Source = PostgreSQL.Database(PgServer, PgDatabase),
 				    Data = Source{[Schema="analytics_staging",Item="stg_products_translated"]}[Data],
 				    Selected = Table.SelectColumns(Data, {"product_id", "category_name_english"}),
-				    Typed = Table.TransformColumnTypes(Selected, {{"product_id", type text}, {"category_name_english", type text}})
+				    Typed = Table.TransformColumnTypes(Selected, {{"product_id", type text}, {"category_name_english", type text}}),
+				    // "health_beauty" -> "Health Beauty"; products without a category get a label instead of (Blank)
+				    Pretty = Table.TransformColumns(Typed, {{"category_name_english", each if _ = null then "Uncategorized" else Text.Proper(Text.Replace(_, "_", " ")), type text}})
 				in
-				    Typed
+				    Pretty

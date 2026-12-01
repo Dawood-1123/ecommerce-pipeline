@@ -1,41 +1,14 @@
 # E-Commerce Analytics Pipeline
 
-An end-to-end analytics project built with the Brazilian Olist e-commerce dataset. The project uploads raw CSV data to Amazon S3, loads it into a PostgreSQL warehouse, transforms it with dbt, orchestrates every step with Apache Airflow, and presents the results in a Power BI dashboard.
+An end-to-end data pipeline on 100K real orders from Olist, a Brazilian e-commerce marketplace. Raw CSVs go to Amazon S3, are loaded into a PostgreSQL warehouse, modelled and tested with dbt, orchestrated daily by Apache Airflow, and reported in a Power BI dashboard.
 
-## Architecture
+![Power BI dashboard: overview](docs/dashboard_overview.png)
 
-```mermaid
-flowchart LR
-    A[Olist CSVs<br/>raw_data/] -->|upload_raw_data_to_s3| B[(Amazon S3)]
-    B -->|load_to_postgres| C[(PostgreSQL<br/>raw schema)]
-    C -->|dbt_build| D[analytics_staging<br/>views]
-    D --> E[analytics_marts<br/>tables + tests]
-    E --> F[Power BI]
-```
+**At a glance**
 
-Airflow runs the whole pipeline daily: `upload_raw_data_to_s3` >> `load_to_postgres` >> `dbt_build`. The load step reads the files back from S3, so the bucket is the pipeline's source of truth. A full run takes about a minute.
-
-![Successful Airflow run](docs/airflow_dag.png)
-
-## Tech stack
-
-- **Orchestration:** Apache Airflow 3, Docker Compose
-- **Storage:** Amazon S3
-- **Warehouse:** PostgreSQL 16 (Docker)
-- **Transformation:** dbt (Postgres)
-- **Visualization:** Power BI
-- **Languages:** Python, SQL
-
-## Data model
-
-dbt builds staging views from the `raw` schema and these marts in `analytics_marts`:
-
-- `fct_orders` - order-level metrics, payments, freight, item counts, and delivery time
-- `fct_revenue` - monthly delivered-order revenue and order metrics
-- `dim_customers` - customer location and lifetime order metrics (one row per `customer_id`; lifetime metrics are per real person via `customer_unique_id`, since Olist issues a new `customer_id` for every order)
-- `dim_sellers` - seller location, sales volume, and revenue metrics
-
-`models/marts/schema.yml` tests the key columns for uniqueness, nulls, and referential integrity (`fct_orders.customer_id` -> `dim_customers`).
+- **One command runs everything:** a three-step Airflow pipeline (upload to S3, load to Postgres, dbt build) processes about 1.55 million rows across 9 tables in about a minute.
+- **Tested data:** each run builds 12 dbt models and runs 10 data tests (unique and not-null keys, plus referential integrity between orders and customers). The pipeline fails if any test fails.
+- **Fully reproducible:** the whole stack runs locally in Docker. Credentials stay in an untracked `.env` file, and the dashboard is a text-based Power BI Project that can be reviewed in git.
 
 ## Key findings
 
@@ -56,15 +29,61 @@ xychart-beta
     bar [128, 271, 414, 391, 567, 490, 566, 646, 701, 751, 1154, 843, 1079, 967, 1121, 1133, 1129, 1012, 1028, 985]
 ```
 
+![Power BI dashboard: delivery, reviews and customers](docs/dashboard_delivery.png)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Olist CSVs<br/>raw_data/] -->|upload_raw_data_to_s3| B[(Amazon S3)]
+    B -->|load_to_postgres| C[(PostgreSQL<br/>raw schema)]
+    C -->|dbt_build| D[analytics_staging<br/>views]
+    D --> E[analytics_marts<br/>tables + tests]
+    E --> F[Power BI]
+```
+
+Airflow runs the whole pipeline daily: `upload_raw_data_to_s3` >> `load_to_postgres` >> `dbt_build`. The load step reads the files back from S3, so the bucket is the pipeline's source of truth.
+
+![Successful Airflow run](docs/airflow_dag.png)
+
+## Tech stack
+
+- **Orchestration:** Apache Airflow 3, Docker Compose
+- **Storage:** Amazon S3
+- **Warehouse:** PostgreSQL 16 (Docker)
+- **Transformation and testing:** dbt (Postgres)
+- **Visualization:** Power BI (Power BI Project format)
+- **Languages:** Python, SQL, DAX
+
+## Data model
+
+dbt builds staging views from the `raw` schema and these marts in `analytics_marts`:
+
+- `fct_orders` - order-level metrics, payments, freight, item counts, and delivery time
+- `fct_revenue` - monthly delivered-order revenue and order metrics
+- `dim_customers` - customer location and lifetime order metrics (one row per `customer_id`; lifetime metrics are per real person via `customer_unique_id`, since Olist issues a new `customer_id` for every order)
+- `dim_sellers` - seller location, sales volume, and revenue metrics
+
+`models/marts/schema.yml` tests the key columns for uniqueness, nulls, and referential integrity (`fct_orders.customer_id` -> `dim_customers`).
+
+## Design decisions
+
+- **S3 is the source of truth.** The load step reads the files back from S3 rather than from local disk, so the warehouse always matches what was ingested.
+- **Postgres in Docker instead of a cloud warehouse.** The project started on Snowflake and moved to Postgres when the Snowflake trial ended, so the whole stack runs locally at no cost. The dbt models only needed small SQL changes.
+- **Customer metrics use the real customer ID.** Olist creates a new `customer_id` for every order, so counting orders per `customer_id` would show every customer as a one-time buyer. Lifetime metrics are grouped by `customer_unique_id` instead.
+- **Fast, typed loads.** pandas infers column types and creates each table; PostgreSQL `COPY` then bulk-loads the rows. Zip codes are kept as text so leading zeros survive.
+- **One definition per number.** The Power BI measures use the same definitions as the key findings above, so the dashboard and this README report the same figures.
+- **Local services stay local.** The warehouse and Airflow UI only listen on `127.0.0.1`. No cloud credentials are committed; the only passwords in the repo are the local Docker defaults.
+
 ## Repository structure
 
 ```text
-docs/                    README images
 airflow/                 Airflow DAG, Dockerfile, and Docker Compose (incl. the Postgres warehouse)
 dbt_project/ecommerce/   dbt staging and mart models, tests, and profiles.yml
-raw_data/                Source Olist CSV files
-scripts/                 S3 upload and Postgres load scripts
 dashboard/               Power BI dashboard (Power BI Project, .pbip)
+scripts/                 S3 upload and Postgres load scripts
+raw_data/                Source Olist CSV files
+docs/                    README images
 run_dbt.ps1              Runs dbt build inside the Airflow container
 ```
 
@@ -117,10 +136,15 @@ With the warehouse running, copy `airflow/.env` to `.env` in the repo root, inst
 - **Overview** - revenue, delivered orders, average order value, average delivery days and repeat-customer rate; monthly revenue; revenue by product category
 - **Delivery & Customers** - late-delivery rate, average review score for late vs on-time orders, unique customers, customers by state
 
-The measures use the same definitions as the key findings above, so the dashboard and this README report the same numbers.
+To open it with data:
 
-To open it, start the Docker stack and run the pipeline once, then open the `.pbip` file in Power BI Desktop and click **Refresh now**. When asked, choose **Database** credentials `ecommerce` / `ecommerce`, and accept the unencrypted connection (the local Docker database has no SSL). The server and database are the `PgServer` and `PgDatabase` parameters (**Transform data > Edit parameters**).
+1. Start the Docker stack and run the pipeline once.
+2. Open the `.pbip` file in Power BI Desktop.
+3. Go to **Transform data > Data source settings**, select `localhost:5433;ecommerce`, and click **Edit Permissions**. Under **Credentials**, click **Edit**, choose **Database**, and enter `ecommerce` / `ecommerce`. Untick **Encrypt connections** (the local Docker database has no SSL).
+4. Click **Refresh**.
+
+The server and database are the `PgServer` and `PgDatabase` parameters (**Transform data > Edit parameters**).
 
 ## Dataset
 
-This project uses the [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce). It is included for local exploration and learning purposes.
+This project uses the [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). It is included for local exploration and learning purposes.
