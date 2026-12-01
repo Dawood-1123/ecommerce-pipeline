@@ -50,7 +50,7 @@ Airflow runs the whole pipeline daily: `upload_raw_data_to_s3` >> `load_to_postg
 
 - **Orchestration:** Apache Airflow 3, Docker Compose
 - **Storage:** Amazon S3
-- **Warehouse:** PostgreSQL 16 (Docker)
+- **Warehouse:** PostgreSQL 16 (Docker); originally Snowflake (see [Why Postgres instead of Snowflake](#why-postgres-instead-of-snowflake))
 - **Transformation and testing:** dbt (Postgres)
 - **Visualization:** Power BI (Power BI Project format)
 - **Languages:** Python, SQL, DAX
@@ -69,11 +69,22 @@ dbt builds staging views from the `raw` schema and these marts in `analytics_mar
 ## Design decisions
 
 - **S3 is the source of truth.** The load step reads the files back from S3 rather than from local disk, so the warehouse always matches what was ingested.
-- **Postgres in Docker instead of a cloud warehouse.** The project started on Snowflake and moved to Postgres when the Snowflake trial ended, so the whole stack runs locally at no cost. The dbt models only needed small SQL changes.
+- **Postgres in Docker instead of a cloud warehouse.** The project started on Snowflake; see below for why it moved.
 - **Customer metrics use the real customer ID.** Olist creates a new `customer_id` for every order, so counting orders per `customer_id` would show every customer as a one-time buyer. Lifetime metrics are grouped by `customer_unique_id` instead.
 - **Fast, typed loads.** pandas infers column types and creates each table; PostgreSQL `COPY` then bulk-loads the rows. Zip codes are kept as text so leading zeros survive.
 - **One definition per number.** The Power BI measures use the same definitions as the key findings above, so the dashboard and this README report the same figures.
 - **Local services stay local.** The warehouse and Airflow UI only listen on `127.0.0.1`. No cloud credentials are committed; the only passwords in the repo are the local Docker defaults.
+
+### Why Postgres instead of Snowflake
+
+The pipeline was first built on Snowflake, using a free trial account. When the trial expired, Snowflake suspended all of the account's virtual warehouses, so every load and `dbt build` failed with *"Your free trial has ended and all of your virtual warehouses have been suspended."* Rather than pay to keep a portfolio project running, I moved the warehouse to PostgreSQL 16 running in Docker next to Airflow. The whole stack now runs locally, at no cost, for anyone who clones the repo.
+
+The switch was small because dbt keeps the models mostly warehouse-agnostic:
+
+- **Loader:** `load_to_snowflake.py` was replaced by `load_to_postgres.py`, which reads the files from S3 and bulk-loads them with PostgreSQL `COPY`.
+- **dbt profile:** the Snowflake profile was replaced by a Postgres one (`dbt_project/ecommerce/profiles.yml`), and the source schema changed from `ECOMMERCE.RAW` to `raw`.
+- **SQL:** Snowflake's `datediff('day', ...)` became dbt's cross-database `dbt.datediff` macro, and `round()` calls gained a `::numeric` cast, which Postgres needs to round floating-point values. No model logic changed.
+- **Infrastructure:** a `warehouse` Postgres service was added to the Docker Compose file.
 
 ## Repository structure
 
