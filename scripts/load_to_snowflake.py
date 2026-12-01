@@ -1,5 +1,6 @@
 import snowflake.connector
 import boto3
+import pandas as pd
 import os
 from dotenv import load_dotenv
 
@@ -9,26 +10,16 @@ conn = snowflake.connector.connect(
     user=os.getenv("SNOWFLAKE_USER"),
     password=os.getenv("SNOWFLAKE_PASSWORD"),
     account=os.getenv("SNOWFLAKE_ACCOUNT"),
-    warehouse="dev_wh",
-    database="ecommerce_db",
-    schema="raw"
+    warehouse="COMPUTE_WH",
+    database="ECOMMERCE",
+    schema="RAW"
 )
 
 cur = conn.cursor()
 
-# Create database, schema, warehouse
-cur.execute("CREATE DATABASE IF NOT EXISTS ecommerce_db")
-cur.execute("CREATE SCHEMA IF NOT EXISTS ecommerce_db.raw")
-cur.execute("""
-    CREATE WAREHOUSE IF NOT EXISTS dev_wh
-    WAREHOUSE_SIZE = 'X-SMALL'
-    AUTO_SUSPEND = 120
-    AUTO_RESUME = TRUE
-""")
-
 # Create all raw tables
 cur.execute("""
-CREATE OR REPLACE TABLE ecommerce_db.raw.customers (
+CREATE OR REPLACE TABLE ECOMMERCE.RAW.customers (
     customer_id VARCHAR,
     customer_unique_id VARCHAR,
     customer_zip_code_prefix VARCHAR,
@@ -38,7 +29,7 @@ CREATE OR REPLACE TABLE ecommerce_db.raw.customers (
 """)
 
 cur.execute("""
-CREATE OR REPLACE TABLE ecommerce_db.raw.orders (
+CREATE OR REPLACE TABLE ECOMMERCE.RAW.orders (
     order_id VARCHAR,
     customer_id VARCHAR,
     order_status VARCHAR,
@@ -51,7 +42,7 @@ CREATE OR REPLACE TABLE ecommerce_db.raw.orders (
 """)
 
 cur.execute("""
-CREATE OR REPLACE TABLE ecommerce_db.raw.order_items (
+CREATE OR REPLACE TABLE ECOMMERCE.RAW.order_items (
     order_id VARCHAR,
     order_item_id INTEGER,
     product_id VARCHAR,
@@ -63,7 +54,7 @@ CREATE OR REPLACE TABLE ecommerce_db.raw.order_items (
 """)
 
 cur.execute("""
-CREATE OR REPLACE TABLE ecommerce_db.raw.order_payments (
+CREATE OR REPLACE TABLE ECOMMERCE.RAW.order_payments (
     order_id VARCHAR,
     payment_sequential INTEGER,
     payment_type VARCHAR,
@@ -73,7 +64,7 @@ CREATE OR REPLACE TABLE ecommerce_db.raw.order_payments (
 """)
 
 cur.execute("""
-CREATE OR REPLACE TABLE ecommerce_db.raw.order_reviews (
+CREATE OR REPLACE TABLE ECOMMERCE.RAW.order_reviews (
     review_id VARCHAR,
     order_id VARCHAR,
     review_score INTEGER,
@@ -85,7 +76,7 @@ CREATE OR REPLACE TABLE ecommerce_db.raw.order_reviews (
 """)
 
 cur.execute("""
-CREATE OR REPLACE TABLE ecommerce_db.raw.products (
+CREATE OR REPLACE TABLE ECOMMERCE.RAW.products (
     product_id VARCHAR,
     product_category_name VARCHAR,
     product_name_lenght FLOAT,
@@ -99,7 +90,7 @@ CREATE OR REPLACE TABLE ecommerce_db.raw.products (
 """)
 
 cur.execute("""
-CREATE OR REPLACE TABLE ecommerce_db.raw.sellers (
+CREATE OR REPLACE TABLE ECOMMERCE.RAW.sellers (
     seller_id VARCHAR,
     seller_zip_code_prefix VARCHAR,
     seller_city VARCHAR,
@@ -108,7 +99,7 @@ CREATE OR REPLACE TABLE ecommerce_db.raw.sellers (
 """)
 
 cur.execute("""
-CREATE OR REPLACE TABLE ecommerce_db.raw.geolocation (
+CREATE OR REPLACE TABLE ECOMMERCE.RAW.geolocation (
     geolocation_zip_code_prefix VARCHAR,
     geolocation_lat FLOAT,
     geolocation_lng FLOAT,
@@ -118,7 +109,7 @@ CREATE OR REPLACE TABLE ecommerce_db.raw.geolocation (
 """)
 
 cur.execute("""
-CREATE OR REPLACE TABLE ecommerce_db.raw.category_translation (
+CREATE OR REPLACE TABLE ECOMMERCE.RAW.category_translation (
     product_category_name VARCHAR,
     product_category_name_english VARCHAR
 )
@@ -126,5 +117,34 @@ CREATE OR REPLACE TABLE ecommerce_db.raw.category_translation (
 
 print("All tables created successfully!")
 
+# Load CSV files into tables
+raw_data_path = os.path.join(os.path.dirname(__file__), '..', 'raw_data')
+
+table_mapping = {
+    'olist_customers_dataset.csv': 'ECOMMERCE.RAW.customers',
+    'olist_orders_dataset.csv': 'ECOMMERCE.RAW.orders',
+    'olist_order_items_dataset.csv': 'ECOMMERCE.RAW.order_items',
+    'olist_order_payments_dataset.csv': 'ECOMMERCE.RAW.order_payments',
+    'olist_order_reviews_dataset.csv': 'ECOMMERCE.RAW.order_reviews',
+    'olist_products_dataset.csv': 'ECOMMERCE.RAW.products',
+    'olist_sellers_dataset.csv': 'ECOMMERCE.RAW.sellers',
+    'olist_geolocation_dataset.csv': 'ECOMMERCE.RAW.geolocation',
+    'product_category_name_translation.csv': 'ECOMMERCE.RAW.category_translation'
+}
+
+for filename, table in table_mapping.items():
+    filepath = os.path.join(raw_data_path, filename)
+    if os.path.exists(filepath):
+        df = pd.read_csv(filepath)
+        # Upload using pandas + snowflake connector
+        from snowflake.connector.pandas_tools import write_pandas
+        schema = table.split('.')[1]
+        tbl = table.split('.')[2]
+        success, nchunks, nrows, _ = write_pandas(conn, df, tbl.upper(), database='ECOMMERCE', schema='RAW', auto_create_table=True, overwrite=True)
+        print(f'Loaded {nrows} rows into {table}')
+    else:
+        print(f'File not found: {filename}')
+
 cur.close()
 conn.close()
+print("Done!")

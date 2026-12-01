@@ -1,0 +1,6 @@
+boto3
+pandas
+python-dotenv
+snowflake-connector-python[pandas]
+dbt-core
+dbt-snowflake

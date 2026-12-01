@@ -22,4 +22,4 @@ for filename in os.listdir(RAW_DATA_FOLDER):
         s3.upload_file(file_path, BUCKET_NAME, f'olist/{filename}')
         print(f'Uploaded: {filename}')
 
-print('All files uploaded successfully!')
+print('All files uploaded successfully!') 

@@ -1,0 +1,34 @@
+version: 2
+
+# Key columns are lowercase quoted identifiers (from write_pandas), hence quote: true
+models:
+  - name: fct_orders
+    columns:
+      - name: order_id
+        quote: true
+        data_tests: [unique, not_null]
+      - name: customer_id
+        quote: true
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: '"customer_id"'
+
+  - name: dim_customers
+    columns:
+      - name: customer_id
+        quote: true
+        data_tests: [unique, not_null]
+
+  - name: dim_sellers
+    columns:
+      - name: seller_id
+        quote: true
+        data_tests: [unique, not_null]
+
+  - name: fct_revenue
+    columns:
+      - name: month
+        data_tests: [unique, not_null]

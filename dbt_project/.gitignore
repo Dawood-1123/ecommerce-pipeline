@@ -1,0 +1,4 @@
+logs/
+ecommerce/logs/
+ecommerce/target/
+ecommerce/dbt_packages/
