@@ -7,13 +7,13 @@ An end-to-end analytics project built with the Brazilian Olist e-commerce datase
 ```mermaid
 flowchart LR
     A[Olist CSVs<br/>raw_data/] -->|upload_raw_data_to_s3| B[(Amazon S3)]
-    A -->|load_to_postgres| C[(PostgreSQL<br/>raw schema)]
+    B -->|load_to_postgres| C[(PostgreSQL<br/>raw schema)]
     C -->|dbt_build| D[analytics_staging<br/>views]
     D --> E[analytics_marts<br/>tables + tests]
     E --> F[Power BI]
 ```
 
-Airflow runs the whole pipeline daily: `upload_raw_data_to_s3` >> `load_to_postgres` >> `dbt_build`. A full run takes about 50 seconds.
+Airflow runs the whole pipeline daily: `upload_raw_data_to_s3` >> `load_to_postgres` >> `dbt_build`. The load step reads the files back from S3, so the bucket is the pipeline's source of truth. A full run takes about a minute.
 
 ![Successful Airflow run](docs/airflow_dag.png)
 
@@ -32,7 +32,7 @@ dbt builds staging views from the `raw` schema and these marts in `analytics_mar
 
 - `fct_orders` - order-level metrics, payments, freight, item counts, and delivery time
 - `fct_revenue` - monthly delivered-order revenue and order metrics
-- `dim_customers` - customer location and lifetime order metrics
+- `dim_customers` - customer location and lifetime order metrics (one row per `customer_id`; lifetime metrics are per real person via `customer_unique_id`, since Olist issues a new `customer_id` for every order)
 - `dim_sellers` - seller location, sales volume, and revenue metrics
 
 `models/marts/schema.yml` tests the key columns for uniqueness, nulls, and referential integrity (`fct_orders.customer_id` -> `dim_customers`).

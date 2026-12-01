@@ -1,25 +1,19 @@
-import boto3
 import os
+
+import boto3
 from dotenv import load_dotenv
 
 load_dotenv()
 
-AWS_ACCESS_KEY = os.getenv("AWS_ACCESS_KEY_ID")
-AWS_SECRET_KEY = os.getenv("AWS_SECRET_ACCESS_KEY")
-BUCKET_NAME = os.getenv("AWS_BUCKET_NAME")
-RAW_DATA_FOLDER = 'raw_data'
+BUCKET_NAME = os.environ["AWS_BUCKET_NAME"]
+# Resolved from this file so it works from any cwd, locally and in the Airflow container
+RAW_DATA_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "raw_data")
 
-s3 = boto3.client(
-    's3',
-    aws_access_key_id=AWS_ACCESS_KEY,
-    aws_secret_access_key=AWS_SECRET_KEY,
-    region_name='us-east-1'
-)
+s3 = boto3.client("s3", region_name=os.getenv("AWS_DEFAULT_REGION", "us-east-1"))
 
-for filename in os.listdir(RAW_DATA_FOLDER):
-    if filename.endswith('.csv'):
-        file_path = os.path.join(RAW_DATA_FOLDER, filename)
-        s3.upload_file(file_path, BUCKET_NAME, f'olist/{filename}')
-        print(f'Uploaded: {filename}')
+for filename in sorted(os.listdir(RAW_DATA_FOLDER)):
+    if filename.endswith(".csv"):
+        s3.upload_file(os.path.join(RAW_DATA_FOLDER, filename), BUCKET_NAME, f"olist/{filename}")
+        print(f"Uploaded: {filename}")
 
-print('All files uploaded successfully!') 
+print("All files uploaded successfully!")

@@ -1,32 +1,12 @@
 from airflow import DAG
 from airflow.providers.standard.operators.bash import BashOperator
-from airflow.providers.standard.operators.python import PythonOperator
 from datetime import datetime, timedelta
-import boto3
-import os
 
 default_args = {
     'owner': 'dawood',
     'retries': 1,
     'retry_delay': timedelta(minutes=5)
 }
-
-def upload_to_s3():
-    s3 = boto3.client(
-        's3',
-        aws_access_key_id=os.getenv('AWS_ACCESS_KEY_ID'),
-        aws_secret_access_key=os.getenv('AWS_SECRET_ACCESS_KEY'),
-        region_name=os.getenv('AWS_DEFAULT_REGION', 'us-east-1')
-    )
-    raw_data_path = '/opt/airflow/raw_data'
-    for filename in os.listdir(raw_data_path):
-        if filename.endswith('.csv'):
-            s3.upload_file(
-                f'{raw_data_path}/{filename}',
-                os.environ['AWS_BUCKET_NAME'],
-                f'olist/{filename}'
-            )
-            print(f'Uploaded: {filename}')
 
 with DAG(
     dag_id='ecommerce_pipeline',
@@ -38,9 +18,9 @@ with DAG(
     max_active_runs=1  # runs share the raw schema; overlapping loads collide
 ) as dag:
 
-    upload_task = PythonOperator(
+    upload_task = BashOperator(
         task_id='upload_raw_data_to_s3',
-        python_callable=upload_to_s3
+        bash_command='python /opt/airflow/scripts/upload_to_s3.py'
     )
 
     load_task = BashOperator(

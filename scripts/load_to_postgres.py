@@ -1,5 +1,7 @@
 import os
+import tempfile
 
+import boto3
 import pandas as pd
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
@@ -10,7 +12,10 @@ HOST = os.getenv("WAREHOUSE_HOST", "localhost")
 PORT = os.getenv("WAREHOUSE_PORT", "5433")
 engine = create_engine(f"postgresql+psycopg2://ecommerce:ecommerce@{HOST}:{PORT}/ecommerce")
 
-RAW_DATA_PATH = os.path.join(os.path.dirname(__file__), "..", "raw_data")
+# Source of truth is the S3 bucket filled by upload_to_s3.py, not the local raw_data/ folder
+s3 = boto3.client("s3", region_name=os.getenv("AWS_DEFAULT_REGION", "us-east-1"))
+BUCKET = os.environ["AWS_BUCKET_NAME"]
+RAW_DATA_PATH = tempfile.mkdtemp(prefix="olist_")
 
 TABLES = {
     "olist_customers_dataset.csv": "customers",
@@ -31,6 +36,7 @@ with engine.begin() as conn:
 
 for filename, table in TABLES.items():
     path = os.path.join(RAW_DATA_PATH, filename)
+    s3.download_file(BUCKET, f"olist/{filename}", path)
     cols = pd.read_csv(path, nrows=0).columns
     dates = [c for c in cols if "date" in c or "timestamp" in c or c.endswith("_at")]
     zips = {c: str for c in cols if "zip" in c}  # keep leading zeros
@@ -47,5 +53,6 @@ for filename, table in TABLES.items():
         raw.commit()
     finally:
         raw.close()
+        os.remove(path)
 
 print("Done!")
