@@ -34,7 +34,8 @@ with DAG(
     description='E-Commerce ETL Pipeline',
     schedule=timedelta(days=1),
     start_date=datetime(2026, 1, 1),
-    catchup=False
+    catchup=False,
+    max_active_runs=1  # runs share the raw schema; overlapping loads collide
 ) as dag:
 
     upload_task = PythonOperator(
