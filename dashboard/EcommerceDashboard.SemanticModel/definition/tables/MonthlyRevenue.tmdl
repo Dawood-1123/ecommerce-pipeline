@@ -1,0 +1,41 @@
+table MonthlyRevenue
+	lineageTag: efdc0e4e-121f-4104-bb63-94b92f057ba4
+
+	measure 'Monthly Revenue' = SUM(MonthlyRevenue[total_revenue])
+		formatString: \R\$#,0
+		lineageTag: 5ed53805-fd69-4cdb-b50c-7c29c625e5b0
+
+	column month
+		dataType: dateTime
+		lineageTag: 44891728-42a5-46f1-a837-99413d02b319
+		summarizeBy: none
+		sourceColumn: month
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_orders
+		dataType: int64
+		lineageTag: e004e810-df99-4a04-a86e-ee6506bc8978
+		summarizeBy: none
+		sourceColumn: total_orders
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_revenue
+		dataType: double
+		lineageTag: b3fbcfc5-f9ce-427f-a0df-b51c82843e48
+		summarizeBy: none
+		sourceColumn: total_revenue
+
+		annotation SummarizationSetBy = Automatic
+
+	partition MonthlyRevenue = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="analytics_marts",Item="fct_revenue"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"month", "total_orders", "total_revenue"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"month", type datetime}, {"total_orders", Int64.Type}, {"total_revenue", type number}})
+				in
+				    Typed

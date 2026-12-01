@@ -1,0 +1,33 @@
+table Reviews
+	lineageTag: f9d62aa4-7e26-42b8-8f4c-aeeb2bcbe3c2
+
+	measure 'Avg Review Score' = AVERAGEX(VALUES(Reviews[order_id]), CALCULATE(AVERAGE(Reviews[score])))
+		formatString: 0.00
+		lineageTag: 9e467ac7-2ac9-46de-bb4f-1a8a7de89677
+
+	column order_id
+		dataType: string
+		lineageTag: 0fc0ba7e-cc90-42a3-867f-f4d9585d924d
+		summarizeBy: none
+		sourceColumn: order_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column score
+		dataType: int64
+		lineageTag: ac4a0ecd-7eca-44c7-a8bb-e99722d74345
+		summarizeBy: none
+		sourceColumn: score
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Reviews = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="analytics_staging",Item="stg_order_reviews"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"order_id", "score"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"order_id", type text}, {"score", Int64.Type}})
+				in
+				    Typed

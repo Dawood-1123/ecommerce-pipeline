@@ -1,0 +1,29 @@
+table Products
+	lineageTag: d914f419-4e60-44a3-acb7-1816e75a2ff1
+
+	column product_id
+		dataType: string
+		lineageTag: 399c867f-2cb2-40ef-bc22-66cb9798d3ed
+		summarizeBy: none
+		sourceColumn: product_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column category_name_english
+		dataType: string
+		lineageTag: 7b84cdb9-a6a9-489a-868a-ae3e318f2408
+		summarizeBy: none
+		sourceColumn: category_name_english
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Products = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="analytics_staging",Item="stg_products_translated"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"product_id", "category_name_english"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"product_id", type text}, {"category_name_english", type text}})
+				in
+				    Typed

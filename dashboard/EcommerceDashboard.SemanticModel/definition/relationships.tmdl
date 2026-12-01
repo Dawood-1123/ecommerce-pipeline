@@ -1,0 +1,15 @@
+relationship 91f27341-d047-4b00-9348-fb695a883eb7
+	fromColumn: Orders.customer_id
+	toColumn: Customers.customer_id
+
+relationship 026752d6-0a35-4ae1-93e1-8f8b190e7e6f
+	fromColumn: Reviews.order_id
+	toColumn: Orders.order_id
+
+relationship 16a115d6-6974-4283-a968-3548306111b1
+	fromColumn: OrderItems.order_id
+	toColumn: Orders.order_id
+
+relationship cd6a2a52-ab35-4532-9466-6a18e795800c
+	fromColumn: OrderItems.product_id
+	toColumn: Products.product_id

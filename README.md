@@ -1,6 +1,6 @@
 # E-Commerce Analytics Pipeline
 
-An end-to-end analytics project built with the Brazilian Olist e-commerce dataset. The project uploads raw CSV data to Amazon S3, loads it into a PostgreSQL warehouse, transforms it with dbt, orchestrates every step with Apache Airflow, and charts monthly revenue in Power BI.
+An end-to-end analytics project built with the Brazilian Olist e-commerce dataset. The project uploads raw CSV data to Amazon S3, loads it into a PostgreSQL warehouse, transforms it with dbt, orchestrates every step with Apache Airflow, and presents the results in a Power BI dashboard.
 
 ## Architecture
 
@@ -64,7 +64,7 @@ airflow/                 Airflow DAG, Dockerfile, and Docker Compose (incl. the 
 dbt_project/ecommerce/   dbt staging and mart models, tests, and profiles.yml
 raw_data/                Source Olist CSV files
 scripts/                 S3 upload and Postgres load scripts
-ecommerce-dashboard.pbix Power BI dashboard
+dashboard/               Power BI dashboard (Power BI Project, .pbip)
 run_dbt.ps1              Runs dbt build inside the Airflow container
 ```
 
@@ -112,7 +112,14 @@ With the warehouse running, copy `airflow/.env` to `.env` in the repo root, inst
 
 ## Dashboard
 
-`ecommerce-dashboard.pbix` contains one page: a line chart of monthly revenue from `fct_revenue`. It was built when the warehouse was Snowflake, so its query still uses the Snowflake connector and uppercase names (`FCT_REVENUE`, `MONTH`, `TOTAL_REVENUE`). To refresh it from this pipeline, open it in Power BI Desktop, go to **Transform data**, replace the source with **PostgreSQL database** `localhost:5433` / `ecommerce`, select `analytics_marts.fct_revenue`, and re-map the chart to the lowercase `month` and `total_revenue` columns.
+`dashboard/EcommerceDashboard.pbip` is a Power BI Project: the model and report are plain text files, so changes show up in git diffs. It imports the dbt marts (plus three staging views) from the Postgres warehouse and has two pages:
+
+- **Overview** - revenue, delivered orders, average order value, average delivery days and repeat-customer rate; monthly revenue; revenue by product category
+- **Delivery & Customers** - late-delivery rate, average review score for late vs on-time orders, unique customers, customers by state
+
+The measures use the same definitions as the key findings above, so the dashboard and this README report the same numbers.
+
+To open it, start the Docker stack and run the pipeline once, then open the `.pbip` file in Power BI Desktop and click **Refresh now**. When asked, choose **Database** credentials `ecommerce` / `ecommerce`, and accept the unencrypted connection (the local Docker database has no SSL). The server and database are the `PgServer` and `PgDatabase` parameters (**Transform data > Edit parameters**).
 
 ## Dataset
 

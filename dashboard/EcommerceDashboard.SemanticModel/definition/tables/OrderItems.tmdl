@@ -1,0 +1,41 @@
+table OrderItems
+	lineageTag: c5c5a1fc-f2ba-456c-9110-09645974b42d
+
+	measure 'Item Revenue' = SUM(OrderItems[price])
+		formatString: \R\$#,0
+		lineageTag: 0e3f92ee-5814-474d-91b1-15719964173f
+
+	column order_id
+		dataType: string
+		lineageTag: 30b089d2-9cc6-4093-991f-80c6fb7e58bf
+		summarizeBy: none
+		sourceColumn: order_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column product_id
+		dataType: string
+		lineageTag: 1a2b0454-847f-4978-a191-8ef1481b9a3f
+		summarizeBy: none
+		sourceColumn: product_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column price
+		dataType: double
+		lineageTag: ed8c9ffe-2a3b-422f-ab28-0e8cf4531bbf
+		summarizeBy: none
+		sourceColumn: price
+
+		annotation SummarizationSetBy = Automatic
+
+	partition OrderItems = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="analytics_staging",Item="stg_order_items"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"order_id", "product_id", "price"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"order_id", type text}, {"product_id", type text}, {"price", type number}})
+				in
+				    Typed

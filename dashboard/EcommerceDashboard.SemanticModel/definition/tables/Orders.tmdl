@@ -1,0 +1,104 @@
+table Orders
+	lineageTag: 5a1bbe9d-6c96-45a6-af9e-7fab55ae33a8
+
+	measure Revenue = CALCULATE(SUM(Orders[total_payment]), Orders[status] = "delivered")
+		formatString: \R\$#,0
+		lineageTag: 4898a440-4a66-4132-afab-8ace893990f6
+
+	measure 'Delivered Orders' = CALCULATE(COUNTROWS(Orders), Orders[status] = "delivered")
+		formatString: #,0
+		lineageTag: 7c34114b-a52e-4fac-80f2-88d9b2e48389
+
+	measure 'Avg Order Value' = CALCULATE(AVERAGE(Orders[total_payment]), Orders[status] = "delivered")
+		formatString: \R\$#,0.00
+		lineageTag: 9de43719-dc69-4c83-982b-789ba3ae74e5
+
+	measure 'Avg Delivery Days' = CALCULATE(AVERAGE(Orders[delivery_days]), Orders[status] = "delivered")
+		formatString: 0.0
+		lineageTag: 09ce06e5-ca92-4826-b2ed-11df92f13752
+
+	measure 'Late Delivery %' = DIVIDE(CALCULATE(COUNTROWS(Orders), Orders[delivery_status] = "Late"), CALCULATE(COUNTROWS(Orders), NOT ISBLANK(Orders[delivery_status])))
+		formatString: 0.0%
+		lineageTag: 76c32b1d-9cbb-452c-a1d7-f9688339bbd5
+
+	column order_id
+		dataType: string
+		lineageTag: c63bc3d3-7add-42bc-a274-eab341c7898a
+		summarizeBy: none
+		sourceColumn: order_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column customer_id
+		dataType: string
+		lineageTag: fe7bbe58-d860-4764-9dbb-320ebc78f1ed
+		summarizeBy: none
+		sourceColumn: customer_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column status
+		dataType: string
+		lineageTag: a15d7f41-7270-47e9-a393-5feb0d391afc
+		summarizeBy: none
+		sourceColumn: status
+
+		annotation SummarizationSetBy = Automatic
+
+	column purchased_at
+		dataType: dateTime
+		lineageTag: 63d04652-a305-4bac-9bcb-7433510e70c3
+		summarizeBy: none
+		sourceColumn: purchased_at
+
+		annotation SummarizationSetBy = Automatic
+
+	column delivered_customer_at
+		dataType: dateTime
+		lineageTag: 71a4c019-5d06-4d0c-b61d-a2fae0df0d02
+		summarizeBy: none
+		sourceColumn: delivered_customer_at
+
+		annotation SummarizationSetBy = Automatic
+
+	column estimated_delivery_at
+		dataType: dateTime
+		lineageTag: 0fc15708-08a2-4196-80bc-0c14c3dde848
+		summarizeBy: none
+		sourceColumn: estimated_delivery_at
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_payment
+		dataType: double
+		lineageTag: 97a18e90-7fe2-4b0f-b7f7-f44bea63cc09
+		summarizeBy: none
+		sourceColumn: total_payment
+
+		annotation SummarizationSetBy = Automatic
+
+	column delivery_days
+		dataType: int64
+		lineageTag: c8e5dd7b-f5f2-49cb-9c3c-31412fc15a6f
+		summarizeBy: none
+		sourceColumn: delivery_days
+
+		annotation SummarizationSetBy = Automatic
+
+	column delivery_status = IF(Orders[status] = "delivered" && NOT ISBLANK(Orders[delivered_customer_at]), IF(Orders[delivered_customer_at] > Orders[estimated_delivery_at], "Late", "On time"))
+		dataType: string
+		lineageTag: b124b623-ccc2-4266-8984-df9575fe752b
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Orders = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="analytics_marts",Item="fct_orders"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"order_id", "customer_id", "status", "purchased_at", "delivered_customer_at", "estimated_delivery_at", "total_payment", "delivery_days"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"order_id", type text}, {"customer_id", type text}, {"status", type text}, {"purchased_at", type datetime}, {"delivered_customer_at", type datetime}, {"estimated_delivery_at", type datetime}, {"total_payment", type number}, {"delivery_days", Int64.Type}})
+				in
+				    Typed
