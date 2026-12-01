@@ -1,6 +1,6 @@
 # E-Commerce Analytics Pipeline
 
-An end-to-end analytics project built with the Brazilian Olist e-commerce dataset. The project uploads raw CSV data to Amazon S3, loads it into a PostgreSQL warehouse, transforms it with dbt, orchestrates every step with Apache Airflow, and presents business metrics in Power BI.
+An end-to-end analytics project built with the Brazilian Olist e-commerce dataset. The project uploads raw CSV data to Amazon S3, loads it into a PostgreSQL warehouse, transforms it with dbt, orchestrates every step with Apache Airflow, and charts monthly revenue in Power BI.
 
 ## Architecture
 
@@ -42,7 +42,7 @@ dbt builds staging views from the `raw` schema and these marts in `analytics_mar
 From the marts built on the full dataset (99,441 orders, Sep 2016 - Oct 2018):
 
 - **R$15.4M revenue** from 96,478 delivered orders, with an average order value of **R$159.86**.
-- **Late deliveries hurt reviews the most:** orders delivered after the estimated date average **2.57 / 5**, against **4.29 / 5** for on-time orders. 8.1% of delivered orders were late, and the average delivery took 12.5 days.
+- **Late deliveries hurt reviews:** orders delivered after the estimated date average **2.57 / 5**, against **4.29 / 5** for on-time orders. 8.1% of delivered orders were late, and the average delivery took 12.5 days.
 - **Very few repeat customers:** only **3.1%** of 96,096 unique customers ordered more than once, so growth came from new customers.
 - **Peak month was November 2017** (Black Friday): 7,289 orders and R$1.15M revenue.
 - **Top categories by revenue:** health & beauty, watches & gifts, bed/bath/table.
@@ -108,11 +108,11 @@ To rerun only the dbt models and tests: `./run_dbt.ps1` from the repo root.
 
 ### Running the scripts without Airflow (optional)
 
-With the warehouse running, install `requirements.txt` and run `python scripts/upload_to_s3.py` and `python scripts/load_to_postgres.py`. Both read `.env` in the repo root. They default to `localhost:5433`.
+With the warehouse running, copy `airflow/.env` to `.env` in the repo root, install `requirements.txt`, and run `python scripts/upload_to_s3.py` and `python scripts/load_to_postgres.py`. Both read the root `.env`; the load script connects to the warehouse at `localhost:5433`.
 
 ## Dashboard
 
-In Power BI Desktop, open `ecommerce-dashboard.pbix` and point it at the PostgreSQL database `localhost:5433` / `ecommerce`, tables in the `analytics_marts` schema.
+`ecommerce-dashboard.pbix` contains one page: a line chart of monthly revenue from `fct_revenue`. It was built when the warehouse was Snowflake, so its query still uses the Snowflake connector and uppercase names (`FCT_REVENUE`, `MONTH`, `TOTAL_REVENUE`). To refresh it from this pipeline, open it in Power BI Desktop, go to **Transform data**, replace the source with **PostgreSQL database** `localhost:5433` / `ecommerce`, select `analytics_marts.fct_revenue`, and re-map the chart to the lowercase `month` and `total_revenue` columns.
 
 ## Dataset
 
